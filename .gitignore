@@ -1,4 +1,6 @@
-\build
-.vscode/
-\googletest
-/Generate_Orders/orders.txt
+build/
+LimitOrderBookTests
+LimitOrderBook
+*.csv
+*.png
+*.txt
