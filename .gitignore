@@ -3,5 +3,4 @@ GenerateOrders
 LimitOrderBookTests
 LimitOrderBook
 *.csv
-*.png
 *.txt

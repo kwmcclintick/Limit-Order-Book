@@ -14,7 +14,7 @@ def load_csv(csv_filename):
     return df
 
 def create_comparison_plots(csv_file1, csv_file2, label1, label2, save_plots):
-    """Create comparative plots for two CSV files"""
+    """Create comparative plots for two CSV files with synchronized axis ranges"""
     
     print(f"Loading {csv_file1} as '{label1}'...")
     df1 = load_csv(csv_file1)
@@ -57,17 +57,27 @@ def create_comparison_plots(csv_file1, csv_file2, label1, label2, save_plots):
     filtered_times1 = times1[times1 <= 4000]
     filtered_times2 = times2[times2 <= 4000]
     
+    # Calculate shared axis ranges
+    min_time = min(filtered_times1.min(), filtered_times2.min())
+    max_time = max(filtered_times1.max(), filtered_times2.max())
+    max_count = max(
+        pd.cut(filtered_times1, bins=40).value_counts().max(),
+        pd.cut(filtered_times2, bins=40).value_counts().max()
+    )
+    
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 6))
     
-    ax1.hist(filtered_times1, bins=40, color='skyblue', edgecolor='black', alpha=0.7)
+    ax1.hist(filtered_times1, bins=40, color='skyblue', edgecolor='black', alpha=0.7, range=(min_time, max_time))
     ax1.set_title(f'{label1} - mean={avg_time1:.1f}ns ({1000000000/avg_time1:,.0f} orders/s)')
     ax1.set_xlabel('Latency (ns)')
     ax1.set_ylabel('Number of Orders')
+    ax1.set_ylim(0, max_count * 1.1)
     
-    ax2.hist(filtered_times2, bins=40, color='lightcoral', edgecolor='black', alpha=0.7)
+    ax2.hist(filtered_times2, bins=40, color='lightcoral', edgecolor='black', alpha=0.7, range=(min_time, max_time))
     ax2.set_title(f'{label2} - mean={avg_time2:.1f}ns ({1000000000/avg_time2:,.0f} orders/s)')
     ax2.set_xlabel('Latency (ns)')
     ax2.set_ylabel('Number of Orders')
+    ax2.set_ylim(0, max_count * 1.1)
     
     if save_plots:
         plt.savefig('./figures/Comparison_LatencyHistogram.png', bbox_inches='tight', dpi=150)
@@ -80,12 +90,13 @@ def create_comparison_plots(csv_file1, csv_file2, label1, label2, save_plots):
     print("Generating overlaid latency histogram...")
     fig, ax = plt.subplots(figsize=(12, 6))
     
-    ax.hist(filtered_times1, bins=40, color='skyblue', edgecolor='black', alpha=0.5, label=label1)
-    ax.hist(filtered_times2, bins=40, color='lightcoral', edgecolor='black', alpha=0.5, label=label2)
+    ax.hist(filtered_times1, bins=40, color='skyblue', edgecolor='black', alpha=0.5, label=label1, range=(min_time, max_time))
+    ax.hist(filtered_times2, bins=40, color='lightcoral', edgecolor='black', alpha=0.5, label=label2, range=(min_time, max_time))
     ax.set_title('Latency Histogram Comparison (Overlaid)')
     ax.set_xlabel('Latency (ns)')
     ax.set_ylabel('Number of Orders')
     ax.legend()
+    ax.set_ylim(0, max_count * 1.1)
     
     if save_plots:
         plt.savefig('./figures/Comparison_LatencyHistogramOverlay.png', bbox_inches='tight', dpi=150)
@@ -112,6 +123,11 @@ def create_comparison_plots(csv_file1, csv_file2, label1, label2, save_plots):
     stats2['error_upper'] = stats2['85th']
     stats2 = stats2.sort_values(by='mean')
     
+    # Calculate shared y-axis range
+    max_latency1 = (stats1['mean'] + stats1['error_upper']).max()
+    max_latency2 = (stats2['mean'] + stats2['error_upper']).max()
+    max_latency = max(max_latency1, max_latency2) * 1.15
+    
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 6))
     
     ax1.bar(stats1['Order Type'], stats1['mean'], 
@@ -121,6 +137,7 @@ def create_comparison_plots(csv_file1, csv_file2, label1, label2, save_plots):
     ax1.set_xlabel('Order Type')
     ax1.set_ylabel('Latency (ns)')
     ax1.tick_params(axis='x', rotation=45)
+    ax1.set_ylim(0, max_latency)
     
     ax2.bar(stats2['Order Type'], stats2['mean'], 
             yerr=[stats2['error_lower'], stats2['error_upper']], 
@@ -129,6 +146,7 @@ def create_comparison_plots(csv_file1, csv_file2, label1, label2, save_plots):
     ax2.set_xlabel('Order Type')
     ax2.set_ylabel('Latency (ns)')
     ax2.tick_params(axis='x', rotation=45)
+    ax2.set_ylim(0, max_latency)
     
     plt.tight_layout()
     
@@ -152,19 +170,28 @@ def create_comparison_plots(csv_file1, csv_file2, label1, label2, save_plots):
     stats2.columns = ['Executed Orders', 'mean', 'count']
     stats2_filtered = stats2[stats2['count'] >= 5]
     
+    # Calculate shared y-axis range
+    max_latency1 = stats1_filtered['mean'].max() if len(stats1_filtered) > 0 else 0
+    max_latency2 = stats2_filtered['mean'].max() if len(stats2_filtered) > 0 else 0
+    max_latency = max(max_latency1, max_latency2) * 1.15
+    
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 6))
     
-    ax1.bar(stats1_filtered['Executed Orders'], stats1_filtered['mean'], 
-            capsize=5, color='skyblue', edgecolor='black')
+    if len(stats1_filtered) > 0:
+        ax1.bar(stats1_filtered['Executed Orders'], stats1_filtered['mean'], 
+                capsize=5, color='skyblue', edgecolor='black')
     ax1.set_title(f'Latency by Number of Trades - {label1}')
     ax1.set_xlabel('Number of Trades per Order')
     ax1.set_ylabel('Latency (ns)')
+    ax1.set_ylim(0, max_latency)
     
-    ax2.bar(stats2_filtered['Executed Orders'], stats2_filtered['mean'], 
-            capsize=5, color='lightcoral', edgecolor='black')
+    if len(stats2_filtered) > 0:
+        ax2.bar(stats2_filtered['Executed Orders'], stats2_filtered['mean'], 
+                capsize=5, color='lightcoral', edgecolor='black')
     ax2.set_title(f'Latency by Number of Trades - {label2}')
     ax2.set_xlabel('Number of Trades per Order')
     ax2.set_ylabel('Latency (ns)')
+    ax2.set_ylim(0, max_latency)
     
     plt.tight_layout()
     
@@ -188,19 +215,28 @@ def create_comparison_plots(csv_file1, csv_file2, label1, label2, save_plots):
     stats2.columns = ['Tree Balances', 'mean', 'count']
     stats2_filtered = stats2[stats2['count'] >= 5]
     
+    # Calculate shared y-axis range
+    max_latency1 = stats1_filtered['mean'].max() if len(stats1_filtered) > 0 else 0
+    max_latency2 = stats2_filtered['mean'].max() if len(stats2_filtered) > 0 else 0
+    max_latency = max(max_latency1, max_latency2) * 1.15
+    
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 6))
     
-    ax1.bar(stats1_filtered['Tree Balances'], stats1_filtered['mean'], 
-            capsize=5, color='skyblue', edgecolor='black')
+    if len(stats1_filtered) > 0:
+        ax1.bar(stats1_filtered['Tree Balances'], stats1_filtered['mean'], 
+                capsize=5, color='skyblue', edgecolor='black')
     ax1.set_title(f'Latency by Number of Tree Balances - {label1}')
     ax1.set_xlabel('Number of Tree Balances')
     ax1.set_ylabel('Latency (ns)')
+    ax1.set_ylim(0, max_latency)
     
-    ax2.bar(stats2_filtered['Tree Balances'], stats2_filtered['mean'], 
-            capsize=5, color='lightcoral', edgecolor='black')
+    if len(stats2_filtered) > 0:
+        ax2.bar(stats2_filtered['Tree Balances'], stats2_filtered['mean'], 
+                capsize=5, color='lightcoral', edgecolor='black')
     ax2.set_title(f'Latency by Number of Tree Balances - {label2}')
     ax2.set_xlabel('Number of Tree Balances')
     ax2.set_ylabel('Latency (ns)')
+    ax2.set_ylim(0, max_latency)
     
     plt.tight_layout()
     
@@ -222,12 +258,14 @@ def create_comparison_plots(csv_file1, csv_file2, label1, label2, save_plots):
     stats1.columns = ['Executed Orders', 'Tree Balances', 'mean', 'count']
     stats1_filtered = stats1[stats1['count'] >= 5]
     
-    x1 = stats1_filtered['Executed Orders'].values
-    y1 = stats1_filtered['Tree Balances'].values
-    z1 = stats1_filtered['mean'].values
-    x1_flipped = x1.max() - x1
+    if len(stats1_filtered) > 0:
+        x1 = stats1_filtered['Executed Orders'].values
+        y1 = stats1_filtered['Tree Balances'].values
+        z1 = stats1_filtered['mean'].values
+        x1_flipped = x1.max() - x1
+        
+        ax.bar3d(x1_flipped, y1, 0, 1, 1, z1, color='skyblue', alpha=0.7)
     
-    ax.bar3d(x1_flipped, y1, 0, 1, 1, z1, color='skyblue', alpha=0.7)
     ax.set_xlabel('Number of Trades per Order')
     ax.set_ylabel('Tree Balances')
     ax.set_zlabel('Time (ns)')
@@ -250,12 +288,14 @@ def create_comparison_plots(csv_file1, csv_file2, label1, label2, save_plots):
     stats2.columns = ['Executed Orders', 'Tree Balances', 'mean', 'count']
     stats2_filtered = stats2[stats2['count'] >= 5]
     
-    x2 = stats2_filtered['Executed Orders'].values
-    y2 = stats2_filtered['Tree Balances'].values
-    z2 = stats2_filtered['mean'].values
-    x2_flipped = x2.max() - x2
+    if len(stats2_filtered) > 0:
+        x2 = stats2_filtered['Executed Orders'].values
+        y2 = stats2_filtered['Tree Balances'].values
+        z2 = stats2_filtered['mean'].values
+        x2_flipped = x2.max() - x2
+        
+        ax.bar3d(x2_flipped, y2, 0, 1, 1, z2, color='lightcoral', alpha=0.7)
     
-    ax.bar3d(x2_flipped, y2, 0, 1, 1, z2, color='lightcoral', alpha=0.7)
     ax.set_xlabel('Number of Trades per Order')
     ax.set_ylabel('Tree Balances')
     ax.set_zlabel('Time (ns)')
