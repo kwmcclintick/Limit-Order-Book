@@ -47,6 +47,8 @@ Would you like to see a code block showing how a scapegoat tree implements this 
 
 I extended the authors original visualizations to facilitate comparisons. I ran `main` first, saved the resulting `csv`, then switched to this branch and ran again with the Scapegoat implementation in place of the AVL.
 
+I ran for `alpha` values of `0.51,0.6,0.7,0.8,0.9,0.99` and found that `0.7` gave the best improvement for this dataset. This middle-value's effectiveness shows that it's crucial to tune this parameter to the workload to balance the costs of the tree being unbalanced and rebalancing too often.
+
 
 <img src="./figures/Comparison_LatencyHistogram.png" alt="Order Latency Histogram" width="600"/>
 
@@ -60,10 +62,12 @@ I extended the authors original visualizations to facilitate comparisons. I ran 
 <img src="./figures/Comparison_TreeBalances.png" alt="Latency by AVL Tree Balances" width="600"/>
 
 
-<img src="./figures/3D_Dataset1.png" alt="3D AVL Plot" width="600"/>
-<img src="./figures/3D_Dataset2.png" alt="3D Scapegoat Plot" width="600"/>
+<img src="./figures/Comparison_3D_Dataset1.png" alt="3D AVL Plot" width="600"/>
+<img src="./figures/Comparison_3D_Dataset2.png" alt="3D Scapegoat Plot" width="600"/>
 
 
-### Conclusion
+### Next Steps
 
-TODO
+1. Google benchmark for more consistent timing results. Caching and cpu state introduce variablity to results that could outpace latency improvements at this fine-tuning stage
+2. Cross-validation of alpha choice to avoid over-fitting to training set workload
+
