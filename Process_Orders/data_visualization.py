@@ -3,6 +3,10 @@ import matplotlib.pyplot as plt
 from mpl_toolkits.mplot3d import Axes3D
 import sys
 
+# Use non-interactive backend if --save is passed
+if '--save' in sys.argv:
+    plt.switch_backend('Agg')
+
 def create_bar_chart_from_csv(csv_filename, save_plots):
     # Read the CSV file into a DataFrame
     df = pd.read_csv(csv_filename, header=None, names=['Order Type', 'Times', 'Executed Orders', 'AVL Tree Balances'])
@@ -19,6 +23,7 @@ def create_bar_chart_from_csv(csv_filename, save_plots):
     balances_count = df['AVL Tree Balances'].sum()
 
     # Create a pie chart of the different order types
+    print("Generating pie chart...")
     order_type_counts = orderTypes.value_counts()
     order_type_counts = order_type_counts[::-1]
     plt.figure(figsize=(8, 8))
@@ -26,9 +31,13 @@ def create_bar_chart_from_csv(csv_filename, save_plots):
     plt.title('Distribution of Order Types')
     if save_plots:
         plt.savefig('./figures/OrderTypes.png')
-    plt.show()
+        print("✓ Saved OrderTypes.png")
+    else:
+        plt.show()
+    plt.close()
 
     # Create a histogram of the order latencies
+    print("Generating latency histogram...")
     filtered_times = times[times <= 4000]
     plt.figure(figsize=(10, 6))
     plt.hist(filtered_times, bins=40, color='skyblue', edgecolor='black')
@@ -37,19 +46,22 @@ def create_bar_chart_from_csv(csv_filename, save_plots):
     plt.ylabel('Number of Orders')
     if save_plots:
         plt.savefig('./figures/LatencyHistogram.png')
-    plt.show()
+        print("✓ Saved LatencyHistogram.png")
+    else:
+        plt.show()
+    plt.close()
     
     # Exclude 'Market' and 'AddMarketLimit' order types
+    print("Generating order type latencies...")
     excluded_order_types = ['Market', 'AddMarketLimit']
     filtered_df = df[~df['Order Type'].isin(excluded_order_types)]
 
     # Calculate mean, 15th, and 85th percentiles for each order type
     stats = filtered_df.groupby('Order Type')['Times'].agg(['mean', lambda x: x.quantile(0.15), lambda x: x.quantile(0.85)]).reset_index()
     stats.columns = ['Order Type', 'mean', '15th', '85th']
-    stats['error_lower'] = stats['15th']# - stats['25th']
-    stats['error_upper'] = stats['85th']# - stats['mean']
+    stats['error_lower'] = stats['15th']
+    stats['error_upper'] = stats['85th']
     stats = stats.sort_values(by='mean')
-
 
     # Create a bar chart with error bars for latency for each order type
     plt.figure(figsize=(12, 6))
@@ -60,9 +72,13 @@ def create_bar_chart_from_csv(csv_filename, save_plots):
     plt.xticks(rotation=45)
     if save_plots:
         plt.savefig('./figures/OrderTypeLatencies.png', bbox_inches='tight')
-    plt.show()
+        print("✓ Saved OrderTypeLatencies.png")
+    else:
+        plt.show()
+    plt.close()
 
     # Filter for Market and AddMarketLimit order types
+    print("Generating executed orders chart...")
     market_df = df[df['Order Type'].isin(['Market', 'AddMarketLimit'])]
 
     # Calculate mean for each number of executed orders
@@ -78,9 +94,13 @@ def create_bar_chart_from_csv(csv_filename, save_plots):
     plt.ylabel('Latency (ns)')
     if save_plots:
         plt.savefig('./figures/ExecutedOrders.png')
-    plt.show()
+        print("✓ Saved ExecutedOrders.png")
+    else:
+        plt.show()
+    plt.close()
 
-
+    # Generate AVL Tree balances chart
+    print("Generating AVL tree balances chart...")
     balance_df = df[df['AVL Tree Balances'] != 0]
 
     # Calculate mean for each number of AVL tree balances
@@ -96,9 +116,13 @@ def create_bar_chart_from_csv(csv_filename, save_plots):
     plt.ylabel('Latency (ns)')
     if save_plots:
         plt.savefig('./figures/AVLTreeBalances.png')
-    plt.show()
+        print("✓ Saved AVLTreeBalances.png")
+    else:
+        plt.show()
+    plt.close()
 
     # Create figure and 3D axis
+    print("Generating 3D chart...")
     fig = plt.figure(figsize=(10, 6))
     ax = fig.add_subplot(111, projection='3d')
     
@@ -122,10 +146,19 @@ def create_bar_chart_from_csv(csv_filename, save_plots):
     plt.title('Latency by Number of Trades and AVL Tree Balances')
     if save_plots:
         plt.savefig('./figures/3D.png')
-    plt.show()
+        print("✓ Saved 3D.png")
+    else:
+        plt.show()
+    plt.close()
+    
+    print("\n✓ All visualizations complete!")
 
 
 csv_filename = './order_processing_times.csv'
 # Check if '--save' was passed in the terminal
 save_plots = '--save' in sys.argv
+
+print(f"Processing {csv_filename}...")
+print(f"Save mode: {save_plots}\n")
+
 create_bar_chart_from_csv(csv_filename, save_plots)
