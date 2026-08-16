@@ -57,7 +57,7 @@ private:
     void checkAndRebuild(Limit*& root, Limit* scapegoat, bool buyOrSell, bool isStop);
     
     // Scapegoat tree configuration
-    static constexpr double ALPHA = 0.9;
+    static constexpr double ALPHA = 0.7;
 
 public:
     Book();

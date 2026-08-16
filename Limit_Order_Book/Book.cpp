@@ -598,6 +598,20 @@ Limit* Book::insert(Limit* root, Limit* limit, Limit* parent)
     // Update subtree size
     root->subtreeSize = 1 + getSubtreeSize(root->getLeftChild()) + getSubtreeSize(root->getRightChild());
     
+    // Check scapegoat property at this node
+    int leftSize = getSubtreeSize(root->getLeftChild());
+    int rightSize = getSubtreeSize(root->getRightChild());
+    int totalSize = root->subtreeSize;
+    
+    if ((leftSize > (int)(ALPHA * totalSize)) || (rightSize > (int)(ALPHA * totalSize))) {
+        // Rebuild this subtree
+        std::vector<Limit*> nodes;
+        collectNodes(root, nodes);
+        Limit* newRoot = buildBalancedTree(nodes, 0, nodes.size() - 1, parent);
+        AVLTreeBalanceCount += 1;
+        return newRoot;
+    }
+    
     return root;
 }
 
@@ -620,6 +634,20 @@ Limit* Book::insertStop(Limit* root, Limit* limit, Limit* parent)
     
     // Update subtree size
     root->subtreeSize = 1 + getSubtreeSize(root->getLeftChild()) + getSubtreeSize(root->getRightChild());
+    
+    // Check scapegoat property at this node
+    int leftSize = getSubtreeSize(root->getLeftChild());
+    int rightSize = getSubtreeSize(root->getRightChild());
+    int totalSize = root->subtreeSize;
+    
+    if ((leftSize > (int)(ALPHA * totalSize)) || (rightSize > (int)(ALPHA * totalSize))) {
+        // Rebuild this subtree
+        std::vector<Limit*> nodes;
+        collectNodes(root, nodes);
+        Limit* newRoot = buildBalancedTree(nodes, 0, nodes.size() - 1, parent);
+        AVLTreeBalanceCount += 1;
+        return newRoot;
+    }
     
     return root;
 }
@@ -1133,6 +1161,3 @@ void Book::checkAndRebuild(Limit*& root, Limit* node, bool buyOrSell, bool isSto
         }
     }
 }
-
-
-
