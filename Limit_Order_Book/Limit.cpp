@@ -5,7 +5,7 @@
 Limit::Limit(int _limitPrice, bool _buyOrSell, int _size, int _totalVolume)
     : limitPrice(_limitPrice), buyOrSell(_buyOrSell), size(_size), totalVolume(_totalVolume),
     parent(nullptr), leftChild(nullptr), rightChild(nullptr),
-    headOrder(nullptr), tailOrder(nullptr) {}
+    headOrder(nullptr), tailOrder(nullptr), subtreeSize(1) {}
 
 Limit::~Limit()
 {

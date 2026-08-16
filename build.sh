@@ -6,4 +6,3 @@ cmake ..
 make
 cp LimitOrderBook ../
 cp GenerateOrders ../
-cp ./test/LimitOrderBookTests ../

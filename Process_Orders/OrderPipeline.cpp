@@ -1,11 +1,11 @@
 #include "OrderPipeline.hpp"
-#include "../Limit_Order_Book/Book.hpp"
 #include <iostream>
 #include <fstream>
 #include <sstream>
 #include <string>
 #include <random>
 #include <chrono>
+#include "../Limit_Order_Book/Book.hpp"
 
 OrderPipeline::OrderPipeline(Book* book) : book(book) {
     orderFunctions = {

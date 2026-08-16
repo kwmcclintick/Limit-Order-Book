@@ -14,8 +14,10 @@ private:
     Limit *rightChild;
     Order *headOrder;
     Order *tailOrder;
+    int subtreeSize; // For scapegoat tree size tracking
 
     friend class Order;
+    friend class Book;
 public:
     Limit(int _limitPrice, bool _buyOrSell, int _size=0, int _totalVolume=0);
     ~Limit();

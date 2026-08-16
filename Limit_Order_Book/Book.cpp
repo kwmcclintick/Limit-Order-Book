@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <random>
 #include <iterator>
+#include <vector>
 
 Book::Book() : buyTree(nullptr), sellTree(nullptr), lowestSell(nullptr), highestBuy(nullptr), 
             stopBuyTree(nullptr), stopSellTree(nullptr), highestStopSell(nullptr), lowestStopBuy(nullptr){}
@@ -296,16 +297,24 @@ void Book::modifyStopLimitOrder(int orderId, int newShares, int newLimitPrice, i
     }
 }
 
-// Get the height of a limit in a binary tree
+// Get the height of a limit in a binary tree (for testing purposes)
 int Book::getLimitHeight(Limit* limit) const {
     if (limit == nullptr) {
-        return 0; // Height of an empty tree is 0
+        return 0;
     } else {
         int l_height = getLimitHeight(limit->getLeftChild());
         int r_height = getLimitHeight(limit->getRightChild());
         int max = std::max(l_height, r_height) + 1;
         return max;
     }
+}
+
+// Get the subtree size for scapegoat tree
+int Book::getSubtreeSize(Limit* node) {
+    if (node == nullptr) {
+        return 0;
+    }
+    return node->subtreeSize;
 }
 
 // Search the order map to find an order
@@ -544,7 +553,7 @@ void Book::addLimit(int limitPrice, bool buyOrSell)
         bookEdge = newLimit;
     } else
     {
-        Limit* root = insert(tree, newLimit);
+        tree = insert(tree, newLimit);
         updateBookEdgeInsert(newLimit);
     }
 }
@@ -564,49 +573,54 @@ void Book::addStop(int stopPrice, bool buyOrSell)
         bookEdge = newStop;
     } else
     {
-        Limit* root = insertStop(tree, newStop);
+        tree = insertStop(tree, newStop);
         updateStopBookEdgeInsert(newStop);
     }
 }
 
-// Insert a limit into its binary search tree
+// Insert a limit into its binary search tree using scapegoat tree logic
 Limit* Book::insert(Limit* root, Limit* limit, Limit* parent)
 {
     if (root == nullptr)
     {
         limit->setParent(parent);
+        limit->subtreeSize = 1;
         return limit;
     }
     if (limit->getLimitPrice() < root->getLimitPrice())
     {
         root->setLeftChild(insert(root->getLeftChild(), limit, root));
-        root = balance(root);
     } else if (limit->getLimitPrice() > root->getLimitPrice())
     {
         root->setRightChild(insert(root->getRightChild(), limit, root));
-        root = balance(root);
     }
-
+    
+    // Update subtree size
+    root->subtreeSize = 1 + getSubtreeSize(root->getLeftChild()) + getSubtreeSize(root->getRightChild());
+    
     return root;
 }
 
-// Insert a limit into its stop binary search tree
+// Insert a limit into its stop binary search tree using scapegoat tree logic
 Limit* Book::insertStop(Limit* root, Limit* limit, Limit* parent)
 {
     if (root == nullptr)
     {
         limit->setParent(parent);
+        limit->subtreeSize = 1;
         return limit;
     }
     if (limit->getLimitPrice() < root->getLimitPrice())
     {
         root->setLeftChild(insertStop(root->getLeftChild(), limit, root));
-        root = balanceStop(root);
     } else if (limit->getLimitPrice() > root->getLimitPrice())
     {
         root->setRightChild(insertStop(root->getRightChild(), limit, root));
-        root = balanceStop(root);
     }
+    
+    // Update subtree size
+    root->subtreeSize = 1 + getSubtreeSize(root->getLeftChild()) + getSubtreeSize(root->getRightChild());
+    
     return root;
 }
 
@@ -762,7 +776,7 @@ void Book::deleteLimit(Limit* limit)
     delete limit;
     while (parent != nullptr)
     {
-        parent = balance(parent);
+        parent->subtreeSize = 1 + getSubtreeSize(parent->getLeftChild()) + getSubtreeSize(parent->getRightChild());
         if (parent->getParent() != nullptr)
         {
             if (parent->getParent()->getLimitPrice() > limitPrice)
@@ -788,7 +802,7 @@ void Book::deleteStopLevel(Limit* stopLevel)
     delete stopLevel;
     while (parent != nullptr)
     {
-        parent = balanceStop(parent);
+        parent->subtreeSize = 1 + getSubtreeSize(parent->getLeftChild()) + getSubtreeSize(parent->getRightChild());
         if (parent->getParent() != nullptr)
         {
             if (parent->getParent()->getLimitPrice() > stopPrice)
@@ -1048,160 +1062,77 @@ void Book::marketOrderHelper(int orderId, bool buyOrSell, int shares)
     }
 }
 
-// Get height difference between a limits children
-int Book::limitHeightDifference(Limit* limit) {
-    int l_height = getLimitHeight(limit->getLeftChild());
-    int r_height = getLimitHeight(limit->getRightChild());
-    int b_factor = l_height - r_height;
-    return b_factor;
+
+
+// Collect all nodes from subtree into a vector
+void Book::collectNodes(Limit* node, std::vector<Limit*>& nodes) {
+    if (node == nullptr) return;
+    collectNodes(node->getLeftChild(), nodes);
+    nodes.push_back(node);
+    collectNodes(node->getRightChild(), nodes);
 }
 
-// RR rotation for AVL restructure
-Limit* Book::rr_rotate(Limit* parent) {
-    Limit* newParent = parent->getRightChild();
-    parent->setRightChild(newParent->getLeftChild());
-    if (newParent->getLeftChild() != nullptr)
-    {
-        newParent->getLeftChild()->setParent(parent);
-    }
-    newParent->setLeftChild(parent);
-    if (parent->getParent() != nullptr)
-    {
-        newParent->setParent(parent->getParent());
+// Build a balanced binary search tree from sorted nodes
+Limit* Book::buildBalancedTree(const std::vector<Limit*>& nodes, int start, int end, Limit* parent) {
+    if (start > end) return nullptr;
+    
+    int mid = (start + end) / 2;
+    Limit* node = nodes[mid];
+    node->setParent(parent);
+    node->setLeftChild(buildBalancedTree(nodes, start, mid - 1, node));
+    node->setRightChild(buildBalancedTree(nodes, mid + 1, end, node));
+    node->subtreeSize = 1 + getSubtreeSize(node->getLeftChild()) + getSubtreeSize(node->getRightChild());
+    return node;
+}
+
+// Rebuild a subtree to be perfectly balanced
+void Book::rebuildSubtree(Limit*& node, Limit* parent, bool buyOrSell, bool isStop) {
+    std::vector<Limit*> nodes;
+    collectNodes(node, nodes);
+    
+    Limit* newRoot = buildBalancedTree(nodes, 0, nodes.size() - 1, parent);
+    
+    // Update the tree root if this was the root
+    if (parent == nullptr) {
+        if (isStop) {
+            auto& tree = buyOrSell ? stopBuyTree : stopSellTree;
+            tree = newRoot;
+        } else {
+            auto& tree = buyOrSell ? buyTree : sellTree;
+            tree = newRoot;
+        }
     } else {
-        newParent->setParent(nullptr);
-        auto& tree = parent->getBuyOrSell() ? buyTree : sellTree;
-        tree = newParent;
+        // Update parent's child pointer
+        if (parent->getLeftChild() == node) {
+            parent->setLeftChild(newRoot);
+        } else {
+            parent->setRightChild(newRoot);
+        }
     }
-    parent->setParent(newParent);
-    return newParent;
+    
+    node = newRoot;
+    AVLTreeBalanceCount += 1;
 }
 
-// LL rotation for AVL restructure
-Limit* Book::ll_rotate(Limit* parent) {
-    Limit* newParent = parent->getLeftChild();
-    parent->setLeftChild(newParent->getRightChild());
-    if (newParent->getRightChild() != nullptr)
-    {
-        newParent->getRightChild()->setParent(parent);
+// Check if subtree violates scapegoat property and rebuild if necessary
+void Book::checkAndRebuild(Limit*& root, Limit* node, bool buyOrSell, bool isStop) {
+    if (node == nullptr) return;
+    
+    int leftSize = getSubtreeSize(node->getLeftChild());
+    int rightSize = getSubtreeSize(node->getRightChild());
+    int totalSize = 1 + leftSize + rightSize;
+    
+    // Check if scapegoat property is violated
+    if ((leftSize > (int)(ALPHA * totalSize)) || (rightSize > (int)(ALPHA * totalSize))) {
+        Limit* parent = node->getParent();
+        if (parent == nullptr) {
+            rebuildSubtree(root, nullptr, buyOrSell, isStop);
+        } else {
+            Limit* tempNode = node;
+            rebuildSubtree(tempNode, parent, buyOrSell, isStop);
+        }
     }
-    newParent->setRightChild(parent);
-    if (parent->getParent() != nullptr)
-    {
-        newParent->setParent(parent->getParent());
-    } else {
-        newParent->setParent(nullptr);
-        auto& tree = parent->getBuyOrSell() ? buyTree : sellTree;
-        tree = newParent;
-    }
-    parent->setParent(newParent);
-    return newParent;
 }
 
-// LR rotation for AVL restructure
-Limit* Book::lr_rotate(Limit* parent) {
-    Limit* newParent = parent->getLeftChild();
-    parent->setLeftChild(rr_rotate(newParent));
-    return ll_rotate(parent);
-}
 
-// RL rotation for AVL restructure
-Limit* Book::rl_rotate(Limit* parent) {
-    Limit* newParent = parent->getRightChild();
-    parent->setRightChild(ll_rotate(newParent));
-    return rr_rotate(parent);
-}
 
-// Check if the AVL tree needs to be restructured
-Limit* Book::balance(Limit* limit) {
-    int bal_factor = limitHeightDifference(limit);
-    if (bal_factor > 1) {
-        if (limitHeightDifference(limit->getLeftChild()) >= 0)
-            limit = ll_rotate(limit);
-        else
-            limit = lr_rotate(limit);
-        AVLTreeBalanceCount += 1;
-    } else if (bal_factor < -1) {
-        if (limitHeightDifference(limit->getRightChild()) > 0)
-            limit = rl_rotate(limit);
-        else
-            limit = rr_rotate(limit);
-        AVLTreeBalanceCount += 1;
-    }
-    return limit;
-}
-
-// RR rotation for AVL stop tree restructure
-Limit* Book::rr_rotateStop(Limit* parent) {
-    Limit* newParent = parent->getRightChild();
-    parent->setRightChild(newParent->getLeftChild());
-    if (newParent->getLeftChild() != nullptr)
-    {
-        newParent->getLeftChild()->setParent(parent);
-    }
-    newParent->setLeftChild(parent);
-    if (parent->getParent() != nullptr)
-    {
-        newParent->setParent(parent->getParent());
-    } else {
-        newParent->setParent(nullptr);
-        auto& tree = parent->getBuyOrSell() ? stopBuyTree : stopSellTree;
-        tree = newParent;
-    }
-    parent->setParent(newParent);
-    return newParent;
-}
-
-// LL rotation for AVL stop tree restructure
-Limit* Book::ll_rotateStop(Limit* parent) {
-    Limit* newParent = parent->getLeftChild();
-    parent->setLeftChild(newParent->getRightChild());
-    if (newParent->getRightChild() != nullptr)
-    {
-        newParent->getRightChild()->setParent(parent);
-    }
-    newParent->setRightChild(parent);
-    if (parent->getParent() != nullptr)
-    {
-        newParent->setParent(parent->getParent());
-    } else {
-        newParent->setParent(nullptr);
-        auto& tree = parent->getBuyOrSell() ? stopBuyTree : stopSellTree;
-        tree = newParent;
-    }
-    parent->setParent(newParent);
-    return newParent;
-}
-
-// LR rotation for AVL stop tree restructure
-Limit* Book::lr_rotateStop(Limit* parent) {
-    Limit* newParent = parent->getLeftChild();
-    parent->setLeftChild(rr_rotateStop(newParent));
-    return ll_rotateStop(parent);
-}
-
-// RL rotation for AVL stop tree restructure
-Limit* Book::rl_rotateStop(Limit* parent) {
-    Limit* newParent = parent->getRightChild();
-    parent->setRightChild(ll_rotateStop(newParent));
-    return rr_rotateStop(parent);
-}
-
-// Check if the AVL stop tree needs to be restructured
-Limit* Book::balanceStop(Limit* limit) {
-    int bal_factor = limitHeightDifference(limit);
-    if (bal_factor > 1) {
-        if (limitHeightDifference(limit->getLeftChild()) >= 0)
-            limit = ll_rotateStop(limit);
-        else
-            limit = lr_rotateStop(limit);
-        AVLTreeBalanceCount += 1;
-    } else if (bal_factor < -1) {
-        if (limitHeightDifference(limit->getRightChild()) > 0)
-            limit = rl_rotateStop(limit);
-        else
-            limit = rr_rotateStop(limit);
-        AVLTreeBalanceCount += 1;
-    }
-    return limit;
-}

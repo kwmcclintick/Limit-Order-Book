@@ -49,18 +49,15 @@ private:
     void stopLimitOrderToLimitOrder(Order* headOrder, bool buyOrSell);
     void marketOrderHelper(int orderId, bool buyOrSell, int shares);
 
-    // Functions to balance AVL tree
-    int limitHeightDifference(Limit* limit);
-    Limit* rr_rotate(Limit* limit);
-    Limit* ll_rotate(Limit* limit);
-    Limit* lr_rotate(Limit* limit);
-    Limit* rl_rotate(Limit* limit);
-    Limit* balance(Limit* limit);
-    Limit* rr_rotateStop(Limit* limit);
-    Limit* ll_rotateStop(Limit* limit);
-    Limit* lr_rotateStop(Limit* limit);
-    Limit* rl_rotateStop(Limit* limit);
-    Limit* balanceStop(Limit* limit);
+    // Functions to rebuild scapegoat tree
+    int getSubtreeSize(Limit* node);
+    void rebuildSubtree(Limit*& node, Limit* parent, bool buyOrSell, bool isStop);
+    void collectNodes(Limit* node, std::vector<Limit*>& nodes);
+    Limit* buildBalancedTree(const std::vector<Limit*>& nodes, int start, int end, Limit* parent);
+    void checkAndRebuild(Limit*& root, Limit* scapegoat, bool buyOrSell, bool isStop);
+    
+    // Scapegoat tree configuration
+    static constexpr double ALPHA = 2.0 / 3.0;
 
 public:
     Book();

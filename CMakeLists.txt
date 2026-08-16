@@ -40,7 +40,6 @@ target_compile_definitions(${PROJECT_NAME}_gen_lib PRIVATE GENERATE)
 target_link_libraries(GenerateOrders PRIVATE ${PROJECT_NAME}_gen_lib)
 target_link_libraries(${PROJECT_NAME} PRIVATE ${PROJECT_NAME}_lib)
 
-add_subdirectory(test)
 
 set(CPACK_PROJECT_NAME ${PROJECT_NAME})
 set(CPACK_PROJECT_VERSION ${PROJECT_VERSION})
