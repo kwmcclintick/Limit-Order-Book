@@ -1,4 +1,5 @@
 build/
+GenerateOrders
 LimitOrderBookTests
 LimitOrderBook
 *.csv
