@@ -38,7 +38,6 @@ Even if both trees trigger a rebalance the same number of times, the scapegoat t
 ------------------------------
 ## Summary of the Mechanism
 When an AVL tree rebalances, it performs precise, piecemeal pointer updates on scattered memory. When a Scapegoat tree rebalances, it performs a bulk, linear sweep over a block of nodes, capitalizing on modern CPU architecture designed for fast sequential data processing.
-Would you like to see a code block showing how a scapegoat tree implements this in-place rebuild, or should we look at how to export this markdown file to your machine?
 
 
 
