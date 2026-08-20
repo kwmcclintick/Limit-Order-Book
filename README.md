@@ -64,9 +64,47 @@ I ran for `alpha` values of `0.51,0.6,0.7,0.8,0.9,0.99` and found that `0.7` gav
 <img src="./figures/Comparison_3D_Dataset1.png" alt="3D AVL Plot" width="600"/>
 <img src="./figures/Comparison_3D_Dataset2.png" alt="3D Scapegoat Plot" width="600"/>
 
+## Perf Analysis
+
+I wanted to dig a bit deeper to prove to myself why the Scapegoat was faster (see Latency Advantages section for hypothesis). 
+
+The Scapegoat Tree outperformed the AVL Tree by completing the benchmark roughly 0.97 seconds faster, achieving a 13.90% reduction in total elapsed time.
+The performance metrics collected via `perf stat -e cycles,instructions,cache-misses,branch-misses` reveal the underlying hardware reasons for this gap.
+
+| Metric | AVL Tree | Scapegoat Tree | Absolute Difference | Delta (%) |
+|---|---|---|---|---|
+| Elapsed Time (s) | 6.9600 | 5.9923 | -0.9677 | -13.90% Faster |
+| Instructions | 48,977,416,330 | 43,247,459,984 | -5,729,956,346 | -11.70% Fewer |
+| CPU Cycles | 29,768,243,822 | 25,220,668,303 | -4,547,575,519 | -15.28% Fewer |
+| Branch Misses | 72,577,878 | 47,290,319 | -25,287,559 | -34.84% Fewer |
+| Cache Misses | 12,384,333 | 12,326,768 | -57,565 | -0.46% (Identical) |
+
+### Data Analysis: Why Scapegoat is Faster## 1. Lower Instruction Count
+The Scapegoat Tree executed 5.73 billion fewer instructions than the AVL tree.
+
+*
+* AVL Overlap: An AVL tree strictly enforces balance on every single insertion. It must constantly calculate height changes, evaluate balance factors, and perform tree rotations.
+* Scapegoat Advantage: The Scapegoat Tree inserts elements like a basic, un-balanced Binary Search Tree (BST). It avoids per-node structural bookkeeping entirely until a threshold triggers a lazy, batched rebuild.
+* 
+
+### 2. Major Reduction in Branch Misses
+The Scapegoat Tree achieved a massive 34.84% reduction in branch mispredictions.
+
+* 
+* AVL Bottleneck: The conditional logic needed to check balance metrics, find which rotation rule to apply (Left, Right, Left-Right, Right-Left), and fix node balances creates deep, complex branching paths. The CPU branch predictor struggles to guess these paths during varied insertions. [1] 
+* Scapegoat Advantage: The insert path contains fewer conditional checks. When a node triggers unbalance, it calls a predictable, sequential array-flattening block to rebuild the subtree.
+* 
+
+### 3. Identical Cache Performance
+Both structures suffered roughly 12.3 million cache misses, yielding an identical profile.
+
+* 
+* This parity indicates that the speedup is entirely driven by computation efficiency (fewer instruction cycles and cleaner CPU pipelining) rather than differences in memory allocation or data locality.
+* 
+
 
 ### Next Steps
 
-1. Google benchmark for more consistent timing results. Caching and cpu state introduce variablity to results that could outpace latency improvements at this fine-tuning stage
+1. Google benchmark for more consistent timing results. Caching and CPU state introduce variability to results that could outpace latency improvements at this fine-tuning stage
 2. Cross-validation of alpha choice to avoid over-fitting to training set workload
 
