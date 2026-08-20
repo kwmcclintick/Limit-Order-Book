@@ -42,7 +42,7 @@ When an AVL tree rebalances, it performs precise, piecemeal pointer updates on s
 
 
 
-# Results 
+## Results 
 
 I extended the authors original visualizations to facilitate comparisons. I ran `main` first, saved the resulting `csv`, then switched to this branch and ran again with the Scapegoat implementation in place of the AVL.
 
@@ -79,7 +79,9 @@ The performance metrics collected via `perf stat -e cycles,instructions,cache-mi
 | Branch Misses | 72,577,878 | 47,290,319 | -25,287,559 | -34.84% Fewer |
 | Cache Misses | 12,384,333 | 12,326,768 | -57,565 | -0.46% (Identical) |
 
-### Data Analysis: Why Scapegoat is Faster## 1. Lower Instruction Count
+## Data Analysis: Why Scapegoat is Faster
+
+### 1. Lower Instruction Count
 The Scapegoat Tree executed 5.73 billion fewer instructions than the AVL tree.
 
 * AVL Overlap: An AVL tree strictly enforces balance on every single insertion. It must constantly calculate height changes, evaluate balance factors, and perform tree rotations.
@@ -96,7 +98,7 @@ Both structures suffered roughly 12.3 million cache misses, yielding an identica
 
 * This parity indicates that the speedup is entirely driven by computation efficiency (fewer instruction cycles and cleaner CPU pipelining) rather than differences in memory allocation or data locality.
 
-### Next Steps
+## Next Steps
 
 1. Google benchmark for more consistent timing results. Caching and CPU state introduce variability to results that could outpace latency improvements at this fine-tuning stage
 2. Cross-validation of alpha choice to avoid over-fitting to training set workload
