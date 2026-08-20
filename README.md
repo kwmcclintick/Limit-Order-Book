@@ -82,26 +82,19 @@ The performance metrics collected via `perf stat -e cycles,instructions,cache-mi
 ### Data Analysis: Why Scapegoat is Faster## 1. Lower Instruction Count
 The Scapegoat Tree executed 5.73 billion fewer instructions than the AVL tree.
 
-*
 * AVL Overlap: An AVL tree strictly enforces balance on every single insertion. It must constantly calculate height changes, evaluate balance factors, and perform tree rotations.
 * Scapegoat Advantage: The Scapegoat Tree inserts elements like a basic, un-balanced Binary Search Tree (BST). It avoids per-node structural bookkeeping entirely until a threshold triggers a lazy, batched rebuild.
-* 
 
 ### 2. Major Reduction in Branch Misses
 The Scapegoat Tree achieved a massive 34.84% reduction in branch mispredictions.
 
-* 
 * AVL Bottleneck: The conditional logic needed to check balance metrics, find which rotation rule to apply (Left, Right, Left-Right, Right-Left), and fix node balances creates deep, complex branching paths. The CPU branch predictor struggles to guess these paths during varied insertions. [1] 
 * Scapegoat Advantage: The insert path contains fewer conditional checks. When a node triggers unbalance, it calls a predictable, sequential array-flattening block to rebuild the subtree.
-* 
 
 ### 3. Identical Cache Performance
 Both structures suffered roughly 12.3 million cache misses, yielding an identical profile.
 
-* 
 * This parity indicates that the speedup is entirely driven by computation efficiency (fewer instruction cycles and cleaner CPU pipelining) rather than differences in memory allocation or data locality.
-* 
-
 
 ### Next Steps
 
