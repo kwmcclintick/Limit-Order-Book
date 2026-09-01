@@ -18,7 +18,7 @@ per line either.
 
 ## Results
 Hardware counters were gathered on an Ubuntu VM using
-`perf stat -e cycles,instructions,cache-misses,page-faults ./LimitOrderBook`
+`perf stat -e branches,cycles,instructions,cache-misses,page-faults,r02C5 ./LimitOrderBook`, where `r02C5` is BR_MISP_RETIRED.INDIRECT_CALL): The exact count of indirect calls that caused a pipeline stall.
 
 ### Stringstream results (scapegoat branch)
 ```bash
@@ -28,10 +28,19 @@ Time taken to process orders: 5912 milliseconds
     43,243,324,590      instructions                                                          
         14,920,503      cache-misses                                                          
                520      page-faults                                                           
+
        5.946757691 seconds time elapsed
        3.929528000 seconds user
        1.986750000 seconds sys
 ```
+
+```bash
+calls to allocation functions: 9,651,605 (863292/s)
+temporary memory allocations: 1,514,542 (135468/s)
+peak heap memory consumption: 1.33M
+peak RSS (including heaptrack overhead): 7.17M
+```
+
 ### Stringview results (this branch)
 ```bash
 Time taken to process orders: 2105 milliseconds
@@ -40,18 +49,19 @@ Time taken to process orders: 2105 milliseconds
     17,070,244,669      instructions                                                          
          7,105,210      cache-misses                                                          
                551      page-faults                                                           
+            73,457      r02C5   
+     3,627,366,923      branches   
+
        2.124511566 seconds time elapsed
        1.907902000 seconds user
        0.190489000 seconds sys
 ```
 
 ```bash
-calls to allocation functions: 9674411 (835297/s)
-temporary memory allocations: 1508730 (130265/s)
-peak heap memory consumption: 1.37M
-peak RSS (including heaptrack overhead): 7.26M
-total memory leaked: 1.02K
-
+calls to allocation functions: 4,654,685 (1058364/s)
+temporary memory allocations: 257,299 (58503/s)
+peak heap memory consumption: 1.32M
+peak RSS (including heaptrack overhead): 7.19M
 ```
 
 ### Comparison
