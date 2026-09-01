@@ -45,6 +45,15 @@ Time taken to process orders: 2105 milliseconds
        0.190489000 seconds sys
 ```
 
+```bash
+calls to allocation functions: 9674411 (835297/s)
+temporary memory allocations: 1508730 (130265/s)
+peak heap memory consumption: 1.37M
+peak RSS (including heaptrack overhead): 7.26M
+total memory leaked: 1.02K
+
+```
+
 ### Comparison
 
 | Metric | stringstream | string_view | Change |
