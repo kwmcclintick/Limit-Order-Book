@@ -1,34 +1,29 @@
 #ifndef ORDERPIPELINE_HPP
 #define ORDERPIPELINE_HPP
-
 #include <string>
 #include <unordered_map>
 #include <string_view>
-#include <sstream>
 
 class Book;
+class LineParser;
 
 class OrderPipeline {
 private:
     Book* book;
-
-    using OrderFunction = void(OrderPipeline::*)(std::istringstream&);
+    using OrderFunction = void(OrderPipeline::*)(LineParser&);
     std::unordered_map<std::string_view, OrderFunction> orderFunctions;
-
-    void processMarketOrder(std::istringstream& iss);
-    void processAddLimitOrder(std::istringstream& iss);
-    void processCancelLimitOrder(std::istringstream& iss);
-    void processModifyLimitOrder(std::istringstream& iss);
-    void processAddStopOrder(std::istringstream& iss);
-    void processCancelStopOrder(std::istringstream& iss);
-    void processModifyStopOrder(std::istringstream& iss);
-    void processAddStopLimitOrder(std::istringstream& iss);
-    void processCancelStopLimitOrder(std::istringstream& iss);
-    void processModifyStopLimitOrder(std::istringstream& iss);
-
+    void processMarketOrder(LineParser& p);
+    void processAddLimitOrder(LineParser& p);
+    void processCancelLimitOrder(LineParser& p);
+    void processModifyLimitOrder(LineParser& p);
+    void processAddStopOrder(LineParser& p);
+    void processCancelStopOrder(LineParser& p);
+    void processModifyStopOrder(LineParser& p);
+    void processAddStopLimitOrder(LineParser& p);
+    void processCancelStopLimitOrder(LineParser& p);
+    void processModifyStopLimitOrder(LineParser& p);
 public:
     OrderPipeline(Book* book);
     void processOrdersFromFile(const std::string& filename);
 };
-
 #endif

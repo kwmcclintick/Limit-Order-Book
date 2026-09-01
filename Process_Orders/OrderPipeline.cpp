@@ -1,11 +1,44 @@
 #include "OrderPipeline.hpp"
 #include <iostream>
 #include <fstream>
-#include <sstream>
 #include <string>
-#include <random>
+#include <string_view>
+#include <charconv>
 #include <chrono>
 #include "../Limit_Order_Book/Book.hpp"
+
+class LineParser {
+public:
+    explicit LineParser(std::string_view line)
+        : cur_(line.data()), end_(line.data() + line.size()) {}
+
+    std::string_view nextToken() {
+        skipSpaces();
+        const char* start = cur_;
+        while (cur_ != end_ && *cur_ != ' ' && *cur_ != '\t') ++cur_;
+        return std::string_view(start, static_cast<size_t>(cur_ - start));
+    }
+
+    int nextInt() {
+        skipSpaces();
+        int value = 0;
+        auto res = std::from_chars(cur_, end_, value);
+        cur_ = res.ptr;
+        return value;
+    }
+
+    bool nextBool() {
+        return nextInt() != 0;
+    }
+
+private:
+    void skipSpaces() {
+        while (cur_ != end_ && (*cur_ == ' ' || *cur_ == '\t')) ++cur_;
+    }
+
+    const char* cur_;
+    const char* end_;
+};
 
 OrderPipeline::OrderPipeline(Book* book) : book(book) {
     orderFunctions = {
@@ -23,7 +56,7 @@ OrderPipeline::OrderPipeline(Book* book) : book(book) {
     };
 }
 
-void OrderPipeline::processOrdersFromFile(const std::string& filename) 
+void OrderPipeline::processOrdersFromFile(const std::string& filename)
 {
     std::ifstream file(filename);
     if (!file.is_open()) {
@@ -31,7 +64,7 @@ void OrderPipeline::processOrdersFromFile(const std::string& filename)
         return;
     }
 
-    std::ofstream csvFile("order_processing_times.csv", std::ios::trunc); // Open in append mode
+    std::ofstream csvFile("order_processing_times.csv", std::ios::trunc);
     if (!csvFile.is_open()) {
         std::cerr << "Error opening CSV file for writing." << std::endl;
         return;
@@ -39,94 +72,97 @@ void OrderPipeline::processOrdersFromFile(const std::string& filename)
 
     std::string line;
     while (std::getline(file, line)) {
-        std::istringstream iss(line);
-        std::string orderType;
-        iss >> orderType;
+        LineParser parser(line);
+        std::string_view orderTypeSv = parser.nextToken();
 
-        auto it = orderFunctions.find(orderType);
-            if (it != orderFunctions.end()) {
-                auto start = std::chrono::steady_clock::now();
+        auto it = orderFunctions.find(orderTypeSv);
+        if (it != orderFunctions.end()) {
 
-                (this->*(it->second))(iss);
+            auto start = std::chrono::steady_clock::now();
 
-                auto end = std::chrono::steady_clock::now();
-                auto duration = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start);
-                
-                if (orderType == "AddLimit")
-                {
-                    csvFile << orderType << "," << duration.count() << "," << 0 << "," << book->AVLTreeBalanceCount << std::endl;
-                } else {
-                    csvFile << orderType << "," << duration.count() << "," << book->executedOrdersCount << ","  << book->AVLTreeBalanceCount << std::endl;
-                }
-                
+            (this->*(it->second))(parser);
+
+            auto end = std::chrono::steady_clock::now();
+            auto duration = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start);
+
+            if (orderTypeSv == "AddLimit") {
+                csvFile << orderTypeSv << "," << duration.count() << "," << 0 << "," << book->AVLTreeBalanceCount << "\n";
             } else {
-                std::cerr << "Unknown order type: " << orderType << std::endl;
+                csvFile << orderTypeSv << "," << duration.count() << "," << book->executedOrdersCount << "," << book->AVLTreeBalanceCount << "\n";
             }
+        } else {
+            std::cerr << "Unknown order type: " << orderTypeSv << std::endl;
+        }
     }
     file.close();
     csvFile.close();
 }
 
-void OrderPipeline::processMarketOrder(std::istringstream& iss) {
-    int orderId, shares;
-    bool buyOrSell;
-    iss >> orderId >> buyOrSell >> shares;
+void OrderPipeline::processMarketOrder(LineParser& p) {
+    int orderId = p.nextInt();
+    bool buyOrSell = p.nextBool();
+    int shares = p.nextInt();
     book->marketOrder(orderId, buyOrSell, shares);
 }
 
-void OrderPipeline::processAddLimitOrder(std::istringstream& iss) {
-    int orderId, shares, limitPrice;
-    bool buyOrSell;
-    iss >> orderId >> buyOrSell >> shares >> limitPrice;
+void OrderPipeline::processAddLimitOrder(LineParser& p) {
+    int orderId = p.nextInt();
+    bool buyOrSell = p.nextBool();
+    int shares = p.nextInt();
+    int limitPrice = p.nextInt();
     book->addLimitOrder(orderId, buyOrSell, shares, limitPrice);
 }
 
-void OrderPipeline::processCancelLimitOrder(std::istringstream& iss) {
-    int orderId;
-    iss >> orderId;
+void OrderPipeline::processCancelLimitOrder(LineParser& p) {
+    int orderId = p.nextInt();
     book->cancelLimitOrder(orderId);
 }
 
-void OrderPipeline::processModifyLimitOrder(std::istringstream& iss) {
-    int orderId, newShares, newLimit;
-    iss >> orderId >> newShares >> newLimit;
+void OrderPipeline::processModifyLimitOrder(LineParser& p) {
+    int orderId = p.nextInt();
+    int newShares = p.nextInt();
+    int newLimit = p.nextInt();
     book->modifyLimitOrder(orderId, newShares, newLimit);
 }
 
-void OrderPipeline::processAddStopOrder(std::istringstream& iss) {
-    int orderId, shares, stopPrice;
-    bool buyOrSell;
-    iss >> orderId >> buyOrSell >> shares >> stopPrice;
+void OrderPipeline::processAddStopOrder(LineParser& p) {
+    int orderId = p.nextInt();
+    bool buyOrSell = p.nextBool();
+    int shares = p.nextInt();
+    int stopPrice = p.nextInt();
     book->addStopOrder(orderId, buyOrSell, shares, stopPrice);
 }
 
-void OrderPipeline::processCancelStopOrder(std::istringstream& iss) {
-    int orderId;
-    iss >> orderId;
+void OrderPipeline::processCancelStopOrder(LineParser& p) {
+    int orderId = p.nextInt();
     book->cancelStopOrder(orderId);
 }
 
-void OrderPipeline::processModifyStopOrder(std::istringstream& iss) {
-    int orderId, newShares, newStopPrice;
-    iss >> orderId >> newShares >> newStopPrice;
+void OrderPipeline::processModifyStopOrder(LineParser& p) {
+    int orderId = p.nextInt();
+    int newShares = p.nextInt();
+    int newStopPrice = p.nextInt();
     book->modifyStopOrder(orderId, newShares, newStopPrice);
 }
 
-void OrderPipeline::processAddStopLimitOrder(std::istringstream& iss) {
-    int orderId, shares, limitPrice, stopPrice;
-    bool buyOrSell;
-    iss >> orderId >> buyOrSell >> shares >> limitPrice >> stopPrice;
+void OrderPipeline::processAddStopLimitOrder(LineParser& p) {
+    int orderId = p.nextInt();
+    bool buyOrSell = p.nextBool();
+    int shares = p.nextInt();
+    int limitPrice = p.nextInt();
+    int stopPrice = p.nextInt();
     book->addStopLimitOrder(orderId, buyOrSell, shares, limitPrice, stopPrice);
 }
 
-void OrderPipeline::processCancelStopLimitOrder(std::istringstream& iss) {
-    int orderId;
-    iss >> orderId;
+void OrderPipeline::processCancelStopLimitOrder(LineParser& p) {
+    int orderId = p.nextInt();
     book->cancelStopLimitOrder(orderId);
 }
 
-void OrderPipeline::processModifyStopLimitOrder(std::istringstream& iss) {
-    int orderId, newShares, newLimitPrice, newStopPrice;
-    iss >> orderId >> newShares >> newLimitPrice >> newStopPrice;
+void OrderPipeline::processModifyStopLimitOrder(LineParser& p) {
+    int orderId = p.nextInt();
+    int newShares = p.nextInt();
+    int newLimitPrice = p.nextInt();
+    int newStopPrice = p.nextInt();
     book->modifyStopLimitOrder(orderId, newShares, newLimitPrice, newStopPrice);
 }
