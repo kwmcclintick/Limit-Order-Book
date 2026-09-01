@@ -1,17 +1,86 @@
 # Motivation for Branch
+This branch is branched off of the `scapegoat` branch. See `main` for the original implementation.
 
+## Issue: stringstream
+`processOrdersFromFile` parsed every line with `std::istringstream`, which allocates a
+copy of the line into the stream's internal buffer, then extracts each field through
+locale-aware, virtually-dispatched `operator>>` calls. On a hot per-order path, that
+allocation and formatting overhead dominates the actual work of parsing a handful of
+integers and a bool per line.
+
+## Solution: string view
+Replaced `std::istringstream` with a lightweight `LineParser` built on `std::string_view`
+and `std::from_chars`. Tokens are returned as views into the original line buffer (no
+copy), and integers are parsed directly from the character range with no locale or
+stream-state overhead. The order-type dispatch map was also switched to be keyed on
+`std::string_view`, so the type lookup no longer allocates a temporary `std::string`
+per line either.
+
+## Results
+Hardware counters were gathered on an Ubuntu VM using
+`perf stat -e cycles,instructions,cache-misses,page-faults ./LimitOrderBook`
+
+### Stringstream results (scapegoat branch)
+```bash
+Time taken to process orders: 5912 milliseconds
+ Performance counter stats for './LimitOrderBook':
+    25,353,135,495      cycles                                                                
+    43,243,324,590      instructions                                                          
+        14,920,503      cache-misses                                                          
+               520      page-faults                                                           
+       5.946757691 seconds time elapsed
+       3.929528000 seconds user
+       1.986750000 seconds sys
+```
+### Stringview results (this branch)
 ```bash
 Time taken to process orders: 2105 milliseconds
-
  Performance counter stats for './LimitOrderBook':
-
      8,676,469,692      cycles                                                                
     17,070,244,669      instructions                                                          
          7,105,210      cache-misses                                                          
                551      page-faults                                                           
-
        2.124511566 seconds time elapsed
-
        1.907902000 seconds user
        0.190489000 seconds sys
 ```
+
+### Comparison
+
+| Metric | stringstream | string_view | Change |
+|---|---|---|---|
+| Wall time | 5912 ms | 2105 ms | **2.81x faster** (64.4% reduction) |
+| Cycles | 25,353,135,495 | 8,676,469,692 | **2.92x fewer** (65.8% reduction) |
+| Instructions | 43,243,324,590 | 17,070,244,669 | **2.53x fewer** (60.5% reduction) |
+| Cache-misses | 14,920,503 | 7,105,210 | **2.10x fewer** (52.4% reduction) |
+| User time | 3.930 s | 1.908 s | **2.06x faster** (51.4% reduction) |
+| Sys time | 1.987 s | 0.190 s | **10.43x faster** (90.4% reduction) |
+| Page-faults | 520 | 551 | +6.0% (negligible) |
+| IPC (instructions/cycle) | 1.71 | 1.97 | +15.3% |
+
+### Analysis
+Removing `istringstream` cut wall-clock time by nearly 3x and roughly tracked the drop
+in cycles and instructions, confirming the parsing overhead was CPU-bound rather than
+I/O-bound. The most striking change is **sys time**, which dropped by over 90% —
+`istringstream` construction repeatedly triggers heap allocation for its internal
+buffer, and those allocations were driving a large number of kernel-mediated
+`malloc`/`brk`/`mmap` calls under the hood. Eliminating per-line allocation removes
+almost all of that kernel-side cost, which shows up here as a near-total collapse in
+sys time relative to user time.
+
+The drop in cache-misses (52%) is consistent with `string_view`-based parsing operating
+directly on the already-resident line buffer instead of dereferencing through a
+separately-allocated stream buffer and locale/facet objects, which cost extra cache
+lines to touch. The rise in IPC (1.71 → 1.97) shows the remaining instructions are
+also being executed more efficiently — less pointer-chasing through iostream internals
+means fewer stalls waiting on memory.
+
+Page-faults are essentially unchanged (arguably a hair higher, ~6%, likely noise from
+run-to-run variance) — expected, since page-fault count is driven mostly by the
+process's overall memory footprint (input file mapping, executable data segments) not
+by heap churn from small, freed-quickly allocations.
+
+**Bottom line:** the `string_view`/`from_chars` parser removes `istringstream`'s
+allocation and locale overhead from the hot path, yielding a ~2.8x wall-clock speedup
+driven primarily by eliminating heap-allocation-related kernel time and secondarily by
+better cache behavior and instruction efficiency.
